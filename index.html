@@ -52,6 +52,18 @@
             padding: 20px;
             overflow-y: auto;
         }
+        #rule-modal {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 20;
+            padding: 40px;
+        }
         #countdown-overlay {
             position: absolute;
             inset: 0;
@@ -81,12 +93,16 @@
             border: none;
             pointer-events: auto;
         }
+        .btn-outline {
+            background: transparent;
+            border: 2px solid rgba(255,255,255,0.3);
+        }
         .btn:hover {
             transform: scale(1.05);
             background: #f43f5e;
         }
-        .btn:active {
-            transform: scale(0.95);
+        .btn-outline:hover {
+            background: rgba(255,255,255,0.1);
         }
         .horse-card, .level-card {
             background: rgba(255, 255, 255, 0.05);
@@ -155,8 +171,38 @@
 <div id="game-container">
     <canvas id="gameCanvas"></canvas>
     
+    <!-- カウントダウン -->
     <div id="countdown-overlay">
         <div id="countdown-text"></div>
+    </div>
+
+    <!-- ルール説明モーダル -->
+    <div id="rule-modal">
+        <h2 class="text-3xl font-bold mb-6 text-yellow-400 italic">遊び方ガイド</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl text-sm leading-relaxed">
+            <div class="bg-white/10 p-4 rounded-xl border border-white/10">
+                <h3 class="font-bold text-lg mb-2 text-red-400">基本操作</h3>
+                <p>・<strong>SPACEキー</strong> または <strong>画面タップ</strong>でジャンプ！</p>
+                <p>・障害物をタイミングよく避けて、ゴールを目指します。</p>
+            </div>
+            <div class="bg-white/10 p-4 rounded-xl border border-white/10">
+                <h3 class="font-bold text-lg mb-2 text-blue-400">スタミナとコンボ</h3>
+                <p>・ジャンプするとスタミナを消費します。</p>
+                <p>・障害物を連続で(接触せず)回避すると<strong>コンボ</strong>が発生！</p>
+                <p>・4コンボ達成で一定時間<strong>スパート(猛加速)</strong>します！</p>
+            </div>
+            <div class="bg-white/10 p-4 rounded-xl border border-white/10">
+                <h3 class="font-bold text-lg mb-2 text-green-400">コースの特性</h3>
+                <p>・前半は<strong>芝(緑)</strong>、後半は<strong>ダート(茶)</strong>です。</p>
+                <p>・馬によって得意な地面が異なります。相性を見極めましょう！</p>
+            </div>
+            <div class="bg-white/10 p-4 rounded-xl border border-white/10">
+                <h3 class="font-bold text-lg mb-2 text-yellow-400">馬の状態</h3>
+                <p>・<strong>調子</strong>が良いほど、スピードやスタミナ効率が上がります。</p>
+                <p>・<strong>脚質(先行/逃げ/追込)</strong>によって、レース中のペース配分が変化します。</p>
+            </div>
+        </div>
+        <button onclick="closeRules()" class="btn mt-8 w-48">閉じる</button>
     </div>
 
     <div id="ui-overlay">
@@ -204,14 +250,15 @@
     <div id="start-screen">
         <div class="flex items-center gap-4 mb-3">
             <h1 class="text-3xl font-black tracking-tighter italic text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-red-500 uppercase">Jumping Derby</h1>
+            <button onclick="showRules()" class="btn btn-outline text-xs px-3 py-1">ルール</button>
         </div>
         
         <div class="text-center mb-3">
             <p class="text-xs font-bold mb-1 opacity-80 text-yellow-200">難易度</p>
             <div class="flex gap-2 justify-center">
-                <div class="level-card px-4 py-1" onclick="selectLevel(0, this)">やさしい</div>
-                <div class="level-card selected px-4 py-1" onclick="selectLevel(1, this)">ふつう</div>
-                <div class="level-card px-4 py-1" onclick="selectLevel(2, this)">つよい</div>
+                <div class="level-card px-4 py-1 text-xs" onclick="selectLevel(0, this)">やさしい</div>
+                <div class="level-card selected px-4 py-1 text-xs" onclick="selectLevel(1, this)">ふつう</div>
+                <div class="level-card px-4 py-1 text-xs" onclick="selectLevel(2, this)">つよい</div>
             </div>
         </div>
 
@@ -228,6 +275,7 @@
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
     const startScreen = document.getElementById('start-screen');
+    const ruleModal = document.getElementById('rule-modal');
     const startBtn = document.getElementById('start-btn');
     const countdownText = document.getElementById('countdown-text');
     const distanceEl = document.getElementById('distance-val');
@@ -308,6 +356,9 @@
     
     let currentHorseOptions = [];
     let selectedOptionIndex = 0;
+
+    function showRules() { ruleModal.style.display = 'flex'; }
+    function closeRules() { ruleModal.style.display = 'none'; }
 
     function generateIndividualData(base, index) {
         const roll = () => 0.9 + Math.random() * 0.2;
@@ -615,12 +666,9 @@
 
         ctx.save();
         if (ob.type === 'hurdle') {
-            // ハードルの支柱
             ctx.fillStyle = '#475569';
             ctx.fillRect(ob.x + 2, GROUND_Y + 5, 4, TRACK_HEIGHT - 10);
             ctx.fillRect(ob.x + ob.width - 6, GROUND_Y + 5, 4, TRACK_HEIGHT - 10);
-            
-            // ハードルのバー
             for (let i = 0; i < 5; i++) {
                 const y = GROUND_Y + 15 + (i * 40);
                 ctx.fillStyle = '#ffffff';
@@ -630,48 +678,23 @@
                 ctx.fillRect(ob.x + ob.width*0.65, y, ob.width*0.1, 15);
             }
         } else if (ob.type === 'fence') {
-            // 生垣
-            // 木枠
             ctx.fillStyle = '#451a03';
             ctx.fillRect(ob.x - 2, GROUND_Y, ob.width + 4, TRACK_HEIGHT);
-            
-            // 葉の層 1 (暗い緑)
             ctx.fillStyle = '#064e3b';
             ctx.fillRect(ob.x, GROUND_Y + 5, ob.width, TRACK_HEIGHT - 10);
-            
-            // 葉のディテール (明るい緑のドット)
             ctx.fillStyle = '#14532d';
             for (let i = 0; i < 40; i++) {
                 const dx = Math.random() * ob.width;
                 const dy = Math.random() * (TRACK_HEIGHT - 10);
                 ctx.beginPath(); ctx.arc(ob.x + dx, GROUND_Y + 5 + dy, 4 + Math.random()*4, 0, Math.PI*2); ctx.fill();
             }
-            ctx.fillStyle = '#166534';
-             for (let i = 0; i < 20; i++) {
-                const dx = Math.random() * ob.width;
-                const dy = Math.random() * (TRACK_HEIGHT - 10);
-                ctx.beginPath(); ctx.arc(ob.x + dx, GROUND_Y + 5 + dy, 3, 0, Math.PI*2); ctx.fill();
-            }
         } else if (ob.type === 'water') {
-            // 水濠
-            // 縁
             ctx.fillStyle = '#f8fafc';
             ctx.fillRect(ob.x - 5, GROUND_Y, ob.width + 10, TRACK_HEIGHT);
-            
-            // 水面
             const grad = ctx.createLinearGradient(ob.x, GROUND_Y, ob.x + ob.width, GROUND_Y);
             grad.addColorStop(0, '#1d4ed8'); grad.addColorStop(0.5, '#3b82f6'); grad.addColorStop(1, '#1d4ed8');
             ctx.fillStyle = grad;
             ctx.fillRect(ob.x, GROUND_Y + 4, ob.width, TRACK_HEIGHT - 8);
-            
-            // 水面の反射
-            ctx.strokeStyle = 'rgba(255,255,255,0.3)';
-            ctx.lineWidth = 2;
-            for (let i = 0; i < 5; i++) {
-                const wx = ob.x + 10 + Math.random() * (ob.width - 20);
-                const wy = GROUND_Y + 10 + Math.random() * (TRACK_HEIGHT - 20);
-                ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 20, wy); ctx.stroke();
-            }
         }
         ctx.restore();
     }
@@ -679,25 +702,16 @@
     function drawStartGate(ctx, playerDistance) {
         const gateX = 150 - playerDistance * 20;
         if (gateX < -300 || gateX > CANVAS_WIDTH + 300) return;
-
         ctx.save();
         ctx.translate(gateX, GROUND_Y);
         ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 0, 15, TRACK_HEIGHT + 20); ctx.fillRect(80, 0, 15, TRACK_HEIGHT + 20); 
         ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-10, -20, 115, 25);
-        ctx.fillStyle = '#64748b'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.fillText('DERBY START', 47, -5);
-
         for (let i = 0; i < 10; i++) {
             const laneY = 15 + (i * 18);
             ctx.fillStyle = '#94a3b8'; ctx.fillRect(0, laneY - 5, 85, 2);
             const colorCfg = frameColors[i % frameColors.length];
             if (isCountingDown) {
-                ctx.fillStyle = colorCfg.bg; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
-                ctx.fillRect(80, laneY - 8, 10, 16); ctx.strokeRect(80, laneY - 8, 10, 16);
-                ctx.fillStyle = colorCfg.text; ctx.font = 'bold 8px Arial'; ctx.fillText(i + 1, 85, laneY + 3);
-            } else {
-                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.moveTo(80, laneY - 8); ctx.lineTo(95, laneY - 15); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(80, laneY + 8); ctx.lineTo(95, laneY + 15); ctx.stroke();
+                ctx.fillStyle = colorCfg.bg; ctx.fillRect(80, laneY - 8, 10, 16);
             }
         }
         ctx.restore();
@@ -795,7 +809,6 @@
             ctx.fillStyle = '#22c55e'; ctx.fillRect(0, GROUND_Y, CANVAS_WIDTH, TRACK_HEIGHT);
             const dirtScreenX = (DIRT_START_DISTANCE - screenLeftDist) * 20;
             if (dirtScreenX < CANVAS_WIDTH) ctx.fillStyle = '#b45309'; ctx.fillRect(Math.max(0, dirtScreenX), GROUND_Y, CANVAS_WIDTH, TRACK_HEIGHT);
-            
             const goalX = playerHorse.x + (GOAL_DISTANCE - playerHorse.distance) * 20;
             drawGoalBoard(ctx, goalX);
         }
